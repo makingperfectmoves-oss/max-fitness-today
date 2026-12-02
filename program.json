@@ -1,8 +1,8 @@
 {
- "version": "v5.0 (Nov 19 2026): Codex's moving demos, start-to-finish pictures, ride timer and wind plan, and readiness check, merged into v4.2.",
+ "version": "v6.0 (Dec 2 2026): one merged workout from Claude's and Codex's programs (Max's picks, Dec 2). Restart at week 1 on Thu Dec 3.",
  "timeZone": "America/New_York",
- "startDate": "2026-11-16",
- "weeks": 12,
+ "startDate": "2026-11-30",
+ "weeks": 8,
  "core": [
   {
    "name": "Morning sunlight",
@@ -50,7 +50,7 @@
    "name": "Move all day",
    "dose": "7,000–8,000 steps; a 10-min walk after the biggest meal",
    "who": "Peter Attia · Huberman · Paluch 2022",
-   "built": "Not yet tracked. Duet can add steps from your watch later.",
+   "built": "Not yet tracked. Steps from your watch come in a later stage.",
    "why": "Health benefits of daily steps level off around 7,000–8,000 (Paluch et al., Lancet Public Health, 2022)."
   },
   {
@@ -241,18 +241,14 @@
   }
  },
  "phases": {
-  "1": "Learn the moves",
-  "2": "Learn the moves",
+  "1": "Easy restart",
+  "2": "Step up",
   "3": "Build",
   "4": "Build",
   "5": "Build",
-  "6": "Lighter week",
-  "7": "Build again",
-  "8": "Build again",
-  "9": "Build again",
-  "10": "Build again",
-  "11": "Build again",
-  "12": "Lighter week"
+  "6": "Build",
+  "7": "Build",
+  "8": "Build"
  },
- "afterLastWeek": "Repeats weeks 7–12 until the next block is published."
+ "afterLastWeek": "Repeats week 8 until the evidence review sets the block length."
 }
