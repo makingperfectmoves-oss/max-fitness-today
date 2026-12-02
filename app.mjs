@@ -30,7 +30,7 @@ const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 export function weekFor(date, start, weeks) {
   const days = Math.floor((toUTC(date) - toUTC(start)) / 864e5);
   const real = days < 0 ? 1 : Math.floor(days / 7) + 1;
-  const file = real <= weeks ? real : 7 + ((real - weeks - 1) % 6);
+  const file = Math.min(real, weeks);
   const dayIndex = ((days % 7) + 7) % 7;
   return { real, file, dayIndex, before: days < 0 };
 }
@@ -270,15 +270,15 @@ function logCore(day) {
   return `Done: ${day.title} (${loc}), ${d}. ${parts.join('; ')}.`;
 }
 function logNode(n, day) {
-  const ta = el('textarea', { class: 'log', readonly: '', 'aria-label': 'Text for Duet' });
-  const btn = el('button', { type: 'button', class: 'btn full' }, 'Copy my summary for Duet');
+  const ta = el('textarea', { class: 'log', readonly: '', 'aria-label': 'Text for Genesis' });
+  const btn = el('button', { type: 'button', class: 'btn full' }, 'Copy my summary for Genesis');
   btn.addEventListener('click', async () => {
     ta.value = logText(day);
-    try { await navigator.clipboard.writeText(ta.value); btn.textContent = 'Copied. Paste it to Duet'; }
+    try { await navigator.clipboard.writeText(ta.value); btn.textContent = 'Copied. Paste it to Genesis'; }
     catch { ta.select(); btn.textContent = 'Select and copy the text below'; }
-    setTimeout(() => { btn.textContent = 'Copy my summary for Duet'; }, 4000);
+    setTimeout(() => { btn.textContent = 'Copy my summary for Genesis'; }, 4000);
   });
-  return node(n, 'DONE', 'Tell Duet', [el('p', { class: 'lead' }, 'One tap copies your ticks and weights. Or just say "done", "skip", or your numbers.'), btn, ta]);
+  return node(n, 'DONE', 'Tell Genesis', [el('p', { class: 'lead' }, 'One tap copies your ticks and weights. Or just say "done", "skip", or your numbers.'), btn, ta]);
 }
 
 /* ---------- Ride weather: rain, storms and wind for the ride itself ----------
@@ -513,7 +513,7 @@ async function render(date) {
   const day = week.days[dayName];
   const today = easternDate();
   current = date; currentWeek = week; currentDay = day;
-  $('kicker').textContent = `Week ${w.real} · ${week.phase.name}${w.before ? ' · starts Nov 16' : ''}`;
+  $('kicker').textContent = `Week ${w.real} · ${week.phase.name}${w.before ? ' · starts ' + shortDate(meta.startDate) : ''}`;
   $('title').textContent = day.title;
   $('sub').textContent = `${date === today ? 'Today · ' : ''}${dayName}, ${shortDate(date)}`;
   const monday = addDays(date, -w.dayIndex);

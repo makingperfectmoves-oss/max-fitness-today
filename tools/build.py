@@ -13,10 +13,10 @@ import json, os, datetime as dt
 from urllib.parse import quote_plus
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-START = dt.date(2026, 11, 16)  # Monday, week 1 day 1
-WEEKS = 12
+START = dt.date(2026, 11, 30)  # Monday of the restart week; the first session is Thursday Dec 3 (Lift B)
+WEEKS = 8  # open-ended: after week 8 the page repeats week 8 until the evidence review sets block length
 PAGE = "https://makingperfectmoves-oss.github.io/max-fitness-today/"
-VERSION = "v5.0 (Nov 19 2026): Codex's moving demos, start-to-finish pictures, ride timer and wind plan, and readiness check, merged into v4.2."
+VERSION = "v6.0 (Dec 2 2026): one merged workout from Claude's and Codex's programs (Max's picks, Dec 2). Restart at week 1 on Thu Dec 3."
 
 
 def search(q):
@@ -80,19 +80,16 @@ def ev(*keys):
 
 
 PHASES = {
-    1: ("learn", "Learn the moves", "Lighter weights. Stop every set with 2–3 good reps left. Get the form right."),
-    2: ("learn", "Learn the moves", "Same as week 1, a little heavier if every rep felt clean."),
-    3: ("build", "Build", "Stop each set with 1–2 good reps left. When every set reaches the top of the rep range, add the smallest weight step next time."),
-    4: ("build", "Build", "Keep adding reps, then weight. Same rule: 1–2 good reps left."),
-    5: ("build", "Build", "Last build week of this stretch. Push the rep ranges, keep the form."),
-    6: ("deload", "Lighter week", "Two sets per lift at last week's weights, easy rides only plus a short 4×4. Let the body catch up."),
-    7: ("build", "Build again", "Back to full sets. Start from week 5's weights."),
-    8: ("build", "Build again", "1–2 good reps left. Add weight at the top of the range."),
-    9: ("build", "Build again", "Keep climbing."),
-    10: ("build", "Build again", "Keep climbing."),
-    11: ("build", "Build again", "Last hard week of the block."),
-    12: ("deload", "Lighter week", "Two sets per lift, easy rides. The next block is written from the knowledge base."),
+    1: ("restart", "Easy restart", "1 set of each lift. Stop every set with 3–4 good reps left. Learn the moves and write down your weights."),
+    2: ("stepup", "Step up", "2 sets of each lift, 2–3 good reps left. Only if week 1 felt solid; if not, repeat week 1."),
 }
+for _w in range(3, WEEKS + 1):
+    PHASES[_w] = ("build", "Build", "3 sets, 1–2 good reps left. Add reps to the top of the range, then the smallest weight step. If form or recovery slipped, repeat last week instead.")
+
+
+def sets_for(w):
+    """Week 1: 1 set, week 2: 2 sets, then 3 (Max, Dec 2: step up only when the last step felt solid)."""
+    return {1: 1, 2: 2}.get(w, 3)
 
 # ---------- Warm-up for lifting days: four parts, about 12 minutes ----------
 def move(name, dose, cue, home, gym, source, video=None, why="", clip=None, pic=None):
@@ -136,7 +133,7 @@ WARMUP = [
         move("Squat to stand", "5 slow reps", "Hold your toes, drop the hips into a squat, chest up, then straighten the legs.",
              "Floor.", "Floor.", "CaliMove", yt("x81rwumG3bE", 108, "Squat-to-toe-touch mobility", "CaliMove")),
         move("Shoulder prep", "8 arm circles, 6 swings", "Big slow circles forward and back, then cross-body arm swings.",
-             "Floor.", "Or a light band pull-apart.", "Jeff Nippard", yt("E81GN-3A8XM", 442, "Dynamic shoulder preparation", "Jeff Nippard"),
+             "Floor.", "Floor.", "Jeff Nippard", yt("E81GN-3A8XM", 442, "Dynamic shoulder preparation", "Jeff Nippard"),
              clip=fb(729, "Shows the forward circles; add the swings.")),
         move("Dead hang", "20–30 sec", "Hang from the pull-up bar, shoulders relaxed, breathe slowly. No bar: hold two heavy kettlebells at your sides for 30 sec.",
              "Your pull-up bar (no bar: heavy kettlebell hold).", "Pull-up bar.", "ATHLEAN-X · Knees Over Toes",
@@ -150,9 +147,14 @@ WARMUP = [
     ]},
 ]
 
-# ---------- Cool-downs (research thread, Nov 16) ----------
+# Thursday adds Codex's leg swings (no gear) to the pattern rehearsal.
+LEG_SWINGS = move("Leg swings", "10 front-to-back + 10 side-to-side per leg", "Hold the chair or a wall, stand tall, swing through an easy range. Don't force the end of it.",
+                  "Hold the chair or a wall.", "Hold a rack or a wall.", "E3 Rehab · CaliMove", why="Warms the hips through the range the deadlift and split squat use. From Codex's program.")
+WARMUP_B = [dict(p, items=p["items"] + [LEG_SWINGS]) if p["part"] == "Rehearse the patterns" else p for p in WARMUP]
+
+# ---------- Cool-downs (research thread, Nov 16; merged with Codex's, Dec 2) ----------
 COOL_LIFT = {
-    "minutes": 8, "goal": "Settle the heart rate, use the warm muscles for mobility, and practice the moves that predict a long life.",
+    "minutes": 10, "goal": "Settle the heart rate, use the warm muscles for mobility, and practice the moves that predict a long life.",
     "items": [
         move("Easy walk outside", "2 min", "Step outside if you can: this doubles as your morning light.",
              "Outside, or around the house.", "Outside or a slow treadmill.", "Huberman"),
@@ -165,6 +167,10 @@ COOL_LIFT = {
         move("Dead hang", "30 sec", "Relaxed hang, breathe. No bar: lat stretch on all fours (sink hips back, arms long).",
              "Your pull-up bar (no bar: all-fours lat stretch).", "Pull-up bar.", "Movement by David",
              yt("eQHmKJh20_c", 403, "All-fours lat stretch (no-bar option)", "Movement by David")),
+        move("Towel hamstring stretch", "Up to 60 sec per side", "Lie on your back, a towel around one foot, and gently straighten that knee until you feel the back of the leg. Don't force it.",
+             "Floor and a towel.", "Floor and a strap or towel.", "NHS · E3 Rehab", why="From Codex's program: a gentle hamstring stretch while the muscles are warm."),
+        move("Wall shoulder stretch", "Up to 60 sec", "Hands on the wall at shoulder height, walk back and let your hips sink back so your arms go overhead. Rock gently in a comfortable range.",
+             "A wall.", "A wall or a rack.", "E3 Rehab", why="From Codex's program: keeps the overhead range the presses and pull-ups need."),
         move("Single-leg stand", "30 sec per side", "Stand on one foot, tall. When it's easy, close your eyes.",
              "Floor.", "Floor.", "Peter Attia · Knees Over Toes", why=EV["balance"]["text"]),
         move("Floor get-ups", "3 reps", "Sit down on the floor and stand back up using as little help from your hands as you can.",
@@ -189,6 +195,10 @@ COOL_RIDE = {
              clip=fb(485), pic=pic("hip-flexor.jpg", "The position")),
         move("Calf stretch", "30 sec per side", "Hands on the wall, back leg straight, heel down.",
              "Against any wall.", "Against any wall.", "JR Stretch", pic=pic("calf-stretch.jpg", "Back leg straight, heel down")),
+        move("Open book", "5 per side", "Lie on your side, knees bent, open the top arm across to the other side, follow it with your eyes.",
+             "Floor.", "Floor or a mat.", "JR Stretch", yt("fdBakoYR0GU", 146, "Side-lying open book", "JR Stretch"), clip=fb(3353)),
+        move("All-fours lat stretch", "30 sec", "On hands and knees, sink your hips back toward your heels with your arms long. No shoulder pinching.",
+             "Floor.", "Floor or a mat.", "Movement by David", yt("eQHmKJh20_c", 403, "All-fours lat stretch", "Movement by David")),
         move("Physiological sighs", "1 min", "Two nose inhales, one long exhale.",
              "Anywhere.", "Anywhere.", "Huberman", why=EV["sigh"]["text"]),
     ],
@@ -212,8 +222,7 @@ def lift(name, sets, reps, rest, why, setup, steps, avoid, progress, home, gym, 
 DOUBLE = "When every set reaches the top of the rep range with good form, add the smallest weight step next time."
 
 
-def lift_a(deload):
-    s = 2 if deload else 3
+def lift_a(s):
     return [
         lift("Goblet squat", s, "8–10", 120,
              "The squat builds the whole lower body: thighs, glutes and the knees that carry you for life.",
@@ -260,7 +269,7 @@ def lift_a(deload):
              "Barbell or two dumbbells.", "Barbell Romanian deadlift.",
              "ATHLEAN-X · Jeff Nippard", yt("uYG3CneV-Pw", 179, "Dumbbell Romanian deadlift", "ATHLEAN-X"),
              ev("acsm"), clip=ath("2024/03/Romanian-deadlift-with-dumbbells.mp4")),
-        lift("Bulgarian split squat", 2, "8–10 per side", 90,
+        lift("Bulgarian split squat", min(2, s), "8–10 per side", 90,
              "One leg at a time: strength, balance and knee health in one move, with no bench needed.",
              "Stand about two feet in front of the chair, top of your back foot on the seat.",
              ["Drop the back knee straight down.", "Let the front knee travel forward over the toes as you go lower.",
@@ -290,7 +299,7 @@ def lift_a(deload):
              "Your ab wheel.", "Ab wheel, or cable crunch for 10–12.",
              "ATHLEAN-X", yt("5I3LgiumTJM", 0, "Ab wheel rollout progression"),
              ev("acsm")),
-        lift("Farmer carry", 2, "40 m (about 45 sec)", 60,
+        lift("Farmer carry", min(2, s), "40 m (about 45 sec)", 60,
              "Grip, core, shoulders and posture all at once. Grip strength is one of the best-studied markers of a long life.",
              "A heavy kettlebell in each hand, handles in the middle of your palms.",
              ["Stand tall, shoulders down and back.", "Walk with short, quick steps, eyes forward.", "Set them down with a flat back."],
@@ -302,8 +311,7 @@ def lift_a(deload):
     ]
 
 
-def lift_b(deload):
-    s = 2 if deload else 3
+def lift_b(s):
     return [
         lift("Deadlift", s, "5–6", 150,
              "The biggest whole-body strength lift: back, hips, legs and grip. Done well, it makes everyday lifting safe.",
@@ -311,19 +319,19 @@ def lift_b(deload):
              ["Shins to the bar, hips down until the back is flat, chest up.", "Take the slack out of the bar, then push the floor away.",
               "Stand tall, then lower with control, hips back first."],
              "Rounding the back, jerking the bar, letting it drift forward.",
-             "Start light and add the smallest step each session while every rep looks the same. " + DOUBLE,
-             "Barbell from the floor.", "Barbell or trap bar deadlift.",
+             "Start with two dumbbells. Move to the barbell from the floor once every rep looks the same. " + DOUBLE,
+             "Two dumbbells first, then the barbell from the floor once your form is solid.", "Barbell or trap bar deadlift.",
              "Jeff Nippard · ATHLEAN-X", yt("VL5Ab0T07e4", 0, "Build a bigger deadlift with perfect technique"),
              ev("acsm", "grip")),
         lift("Overhead press", s, "8–10", 120,
              "Builds the shoulders and keeps them strong overhead, a range many people lose with age.",
-             "Sit on the chair, back flat against its upright back, a dumbbell in each hand at shoulder height.",
-             ["Brace, ribs down.", "Press straight up until the arms are long, head slightly forward at the top.", "Lower slowly to the shoulders."],
-             "Arching the lower back off the chair, pressing forward instead of up.",
-             DOUBLE,
-             "Seated dumbbell press, back against the chair.", "Standing dumbbell or barbell overhead press.",
+             "Stand tall, feet hip-width, a dumbbell in each hand at shoulder height.",
+             ["Brace, squeeze your glutes, ribs down.", "Press straight up until the arms are long, head slightly forward at the top.", "Lower slowly to the shoulders."],
+             "Leaning back, arching the lower back, pressing forward instead of up.",
+             DOUBLE + " Standing also trains your core and balance.",
+             "Standing dumbbell press.", "Standing dumbbell or barbell overhead press.",
              "ATHLEAN-X · Jeff Nippard", yt("cxn0l7ejTbc", 140, "Dumbbell overhead press", "ATHLEAN-X"),
-             ev("acsm"), clip=ath("2019/12/chVYfo3XRd5tWPzQGI.mp4", "Demo is standing; you sit with your back on the chair.")),
+             ev("acsm"), clip=ath("2019/12/chVYfo3XRd5tWPzQGI.mp4")),
         lift("Row", s, "8–10", 90,
              "Balances all the pressing and sitting: upper back, rear shoulders and posture.",
              "Bent over with a flat back holding the barbell, or one hand on the chair seat with a dumbbell in the other.",
@@ -334,7 +342,7 @@ def lift_b(deload):
              "Jeff Nippard · ATHLEAN-X", yt("jLvqKgW-_G8", 533, "Rows (chest-supported shown)", "Jeff Nippard"),
              ev("acsm", "volume"), clip=ath("2020/02/dumbbell-tripod-row.mp4", "Demo braces on a bench; your free hand goes on the chair seat."),
              pic=pic("row.jpg", "Start → finish, hand on the chair"), gym_clip=fb(546)),
-        lift("Knee strength", 2, "6–10", 90,
+        lift("Knee strength", min(2, s), "6–10", 90,
              "Strengthens the front of the knee and thigh through a long range, a Knees Over Toes staple for durable knees.",
              "Kneel on a folded towel, knees hip-width, body straight from knees to head.",
              ["Lean back slowly, hips straight, only as far as you can control.", "Come back up the same way.",
@@ -344,7 +352,7 @@ def lift_b(deload):
              "Reverse Nordic on the floor, then single-leg glute bridges.", "Nordic curl on a Nordic bench, or lying leg curl for 8–12.",
              "Knees Over Toes", yt("zl1m3DoiAec", 0, "Reverse Nordic"),
              ev("acsm"), limits="Coach-led drill. Long-range knee work is well supported; research on this exact drill is limited."),
-        lift("Calf raise", 2, "12–15 per side", 60,
+        lift("Calf raise", min(2, s), "12–15 per side", 60,
              "Strong calves and Achilles carry the ankles and knees through every step, stair and pedal stroke. A Knees Over Toes staple.",
              "Stand on one foot on a stair edge or the flat floor, fingertips on the wall or the chair back for balance.",
              ["Rise as high as you can onto the ball of the foot.", "Pause 1 second at the top.",
@@ -354,7 +362,7 @@ def lift_b(deload):
              "One leg at a time, on a stair or the floor.", "Standing or seated calf-raise machine, or the same on a step.",
              "Knees Over Toes · NHS", page("https://www.nhs.uk/live-well/exercise/strength-exercises/", "Calf raises, step by step", "NHS"),
              ev("acsm")),
-        lift("Curl and triceps", 2, "10–12 each", 60,
+        lift("Curl and triceps", s, "12–15 each", 75,
              "Direct arm work adds size the big lifts miss, for little time.",
              "Stand with a dumbbell in each hand.",
              ["Curl both dumbbells up, elbows still, lower slowly.", "Then one overhead triceps extension: one dumbbell held in both hands behind your head, press up.",
@@ -374,7 +382,7 @@ def lift_b(deload):
              "Your pull-up bar.", "Captain's chair or pull-up bar.",
              "ATHLEAN-X · CaliMove", yt("Pr1ieGZ5atk", 0, "Hanging leg raise"),
              ev("grip"), no_gear="No bar: lying leg raises on the floor, lower back pressed down, 10–15 reps."),
-        lift("Side plank", 2, "30 sec per side", 45,
+        lift("Side plank", min(2, s), "30 sec per side", 45,
              "One of the McGill Big 3 for a strong, healthy lower back.",
              "Lie on your side, elbow under the shoulder, knees bent to start.",
              ["Lift the hips so your body is a straight line.", "Breathe normally and hold."],
@@ -383,12 +391,12 @@ def lift_b(deload):
              "On the floor.", "On the floor.",
              "McGill Big 3", page("https://fitbod.me/exercises/side-plank-with-knees-bent", "Side plank with knees bent", "Fitbod"),
              ev("acsm")),
-        lift("Suitcase carry", 2, "30 m per side", 60,
+        lift("Suitcase carry", min(2, s), "30 m per side", 60,
              "One heavy weight in one hand trains the side core to keep you upright: carrying groceries, luggage, kids.",
              "One heavy kettlebell in one hand.",
              ["Stand perfectly upright, don't lean away.", "Walk with short steps. Switch hands."],
              "Leaning toward or away from the weight.",
-             "Add weight when 30 m feels easy.",
+             "Add weight when 30 m feels easy. If the session runs long, this is the first thing to cut.",
              "One kettlebell.", "One heavy dumbbell.",
              "ATHLEAN-X", yt("ixkQaZXVQjs", 452, "Suitcase carry", "ATHLEAN-X"),
              ev("grip"), clip=ath("2021/01/suitcase-carry.mp4")),
@@ -402,14 +410,12 @@ PREP = ["Front and rear lights on (dark until about 6:40).", "Water bottle; add 
 EFFORT = [
     {"zone": "Easy (Zone 2)", "feel": "3–4 out of 10. You can talk in full sentences; you could breathe through your nose.", "use": "Monday and Wednesday, warm-ups, cool-downs."},
     {"zone": "Moderate", "feel": "5–6 out of 10. Sentences get short.", "use": "Only the end of the 4×4 warm-up."},
-    {"zone": "Hard", "feel": "8–9 out of 10. A few words at a time, legs burning by the end of each round.", "use": "The 4×4 rounds only."},
+    {"zone": "Hard", "feel": "7–8 out of 10 for now: short phrases, strong but controlled, never a sprint.", "use": "The Friday hard rounds only."},
 ]
 
 
 def easy_minutes(w):
-    if w in (6, 12):
-        return 40
-    return {1: 45, 2: 45, 3: 50, 4: 50, 5: 55}.get(w, 60)
+    return 45  # Max, Dec 2: "45 minutes at talking pace. That is what I ride now."
 
 
 def blk(a, b, name, effort, cue, win, zone):
@@ -442,24 +448,23 @@ def easy_ride(w, day):
 
 
 def four_by_four(w):
-    deload = w in (6, 12)
-    rounds = 3 if deload else 4
-    hard = 2 if w <= 2 else 3 if w <= 5 else 4
-    easy = 2 if w <= 2 else 3
-    effort = "7–8 out of 10" if w <= 2 else "8–9 out of 10"
-    title = "Norwegian 4×4" if hard == 4 else f"4×4 build-up ({rounds}×{hard} min)"
+    # Max, Dec 2: Codex's gentler version until the evidence review sets the build-up.
+    rounds, hard, easy, effort = 4, 1, 2, "7–8 out of 10"
+    minutes = 10 + rounds * hard + (rounds - 1) * easy + 5
     return {
-        "kind": "intervals", "title": title, "minutes": 10 + rounds * (hard + easy) + 5,
-        "summary": f"{rounds} rounds of {hard} min hard, {easy} min easy.",
+        "kind": "intervals", "title": f"4×4 build-up ({rounds}×{hard} min)", "minutes": minutes,
+        "summary": f"{rounds} rounds of {hard} min hard at {effort}, {easy} min easy between.",
         "how": [
             "10 min warm-up, building from easy to moderate.",
-            f"{rounds} rounds: {hard} min hard at {effort} (only a few words at a time), then {easy} min easy spinning.",
-            "Then the 10-min cool-down below; keep the easy spin a little longer after hard rounds.",
-        ] + (["The hard rounds grow from 2 to 3 to 4 minutes over the first weeks, so you earn the full 4×4 by week 7."] if hard < 4 else []),
+            f"{rounds} rounds: {hard} min hard at {effort} (short phrases, strong but controlled, never a sprint), with {easy} min easy spinning between.",
+            "5 min easy to finish, then the cool-down below.",
+            "Dead legs from Thursday? Do a 45-min easy ride instead. That beats a bad interval day.",
+            "The rounds get longer only after the evidence review, and only when this felt solid.",
+        ],
         "intervals": {"warm": 10, "rounds": rounds, "hard": hard, "easy": easy},
-        "why": "Once a week, this is the best-studied way to raise heart fitness (VO2 max), one of the strongest markers of long life.",
+        "why": "Once a week, this is the best-studied way to raise heart fitness (VO2 max), one of the strongest markers of long life. Starting short lets you earn the full 4×4.",
         "evidence": ev("4x4", "vo2"),
-        "source": "Norwegian 4×4 (Helgerud et al.)",
+        "source": "Norwegian 4×4 (Helgerud et al.) · Codex's ramp-up",
         "safety": "Pick a quiet stretch of road with no stop lights for the hard rounds. Lights on in the dark.",
         "prep": PREP, "effort": EFFORT, "cooldown": COOL_RIDE,
         "timeline": interval_timeline(rounds, hard, easy, effort),
@@ -472,11 +477,12 @@ def interval_timeline(rounds, hard, easy, effort):
          blk(5, 10, "Build to moderate", "5–6 out of 10", "Raise the effort a little each minute.", "Ready for the first hard round.", "steady")]
     m = 10
     for r in range(1, rounds + 1):
-        t.append(blk(m, m + hard, f"Hard round {r} of {rounds}", f"{effort} · a few words at a time",
+        t.append(blk(m, m + hard, f"Hard round {r} of {rounds}", f"{effort} · short phrases",
                      "Strong and steady, not a sprint. Sit down, smooth pedals.", "Same power at the end of the round as the start.", "hard"))
         m += hard
-        t.append(blk(m, m + easy, "Easy spin", "2–3 out of 10", "Light gear, breathe it down.", "Breathing settles before the next round.", "easy"))
-        m += easy
+        if r < rounds:
+            t.append(blk(m, m + easy, "Easy spin", "2–3 out of 10", "Light gear, breathe it down.", "Breathing settles before the next round.", "easy"))
+            m += easy
     t.append(blk(m, m + 5, "Easy finish", "2 out of 10", "Light gear, let your breathing settle.", "Talking easily before you stop.", "easy"))
     return t
 
@@ -514,6 +520,8 @@ MOBILITY = [
          "Floor.", "Floor.", "Stuart McGill"),
     move("Single-leg stand and floor get-ups", "1 min + 3 reps", "Balance on each foot, then sit down and stand up with as little hand help as you can.",
          "Floor.", "Floor.", "Peter Attia", why=EV["balance"]["text"]),
+    move("Hip and shoulder circles", "3 slow circles per side", "Keep the rest of the body still and draw the biggest slow circle you can control with one hip, then one shoulder.",
+         "Floor, hold the chair for balance.", "Floor.", "Prehab (Nick Buonforte, DPT)", why="From Codex's program: slow, controlled joint circles keep the full range."),
     move("Walk in the morning light", "20–30 min", "Outside, easy pace.", "Outside.", "Outside.", "Huberman"),
 ]
 
@@ -541,7 +549,12 @@ MENTAL = [
 ]
 
 RULES = [
-    "Missed a lifting day? Do it the next day and push the rest of the week along. Never two lifting days back to back, never two workouts in one day.",
+    "Step up only when the last step felt solid. If form or recovery slipped, repeat last week.",
+    "Missed a ride: let it go. Don't move it onto a lifting day.",
+    "Missed Tuesday's lift: move it only if a rest day still sits before Thursday's. Otherwise just do Thursday.",
+    "Two or more missed sessions, sick, travelling, or a week without lifting: come back with 1 set per lift, 3–4 good reps left, and no hard intervals.",
+    "Never double up, never cram the weekend, never punish yourself with extra cardio.",
+    "Dead legs on Friday: do a 45-min easy ride instead of the intervals.",
     "Rain or lightning at ride time: do the kettlebell circuit instead.",
 ]
 
@@ -588,7 +601,7 @@ CORE = [
      "who": "Peter Attia · Huberman · Jeff Nippard", "built": "Protein with breakfast after training.",
      "why": EV["protein"]["text"]},
     {"name": "Move all day", "dose": "7,000–8,000 steps; a 10-min walk after the biggest meal",
-     "who": "Peter Attia · Huberman · Paluch 2022", "built": "Not yet tracked. Duet can add steps from your watch later.",
+     "who": "Peter Attia · Huberman · Paluch 2022", "built": "Not yet tracked. Steps from your watch come in a later stage.",
      "why": EV["steps"]["text"]},
     {"name": "Balance and stability", "dose": "1–2 min a day on one leg; get up off the floor without hands",
      "who": "Peter Attia · Knees Over Toes · Movement by David", "built": "In every lift-day cool-down and the daily stretch.",
@@ -641,29 +654,30 @@ STRETCH = [
 
 def build_week(w):
     phase_id, phase_name, rule = PHASES[w]
-    deload = phase_id == "deload"
+    s = sets_for(w)
+    lift_min = {1: 40, 2: 50}.get(w, 65)
     days = {}
     for i, name in enumerate(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]):
         date = START + dt.timedelta(days=(w - 1) * 7 + i)
         if name in ("Monday", "Wednesday"):
             d = easy_ride(w, name)
         elif name == "Tuesday":
-            d = {"kind": "lift", "title": "Lift A · full body", "minutes": 60,
+            d = {"kind": "lift", "title": "Lift A · full body", "minutes": lift_min,
                  "summary": "Squat · press · pull-up · Romanian deadlift · split squat · lateral raise · ab wheel · carry",
                  "why": "Full body twice a week: every muscle gets trained twice, which the research favors for muscle and strength.",
                  "evidence": ev("acsm", "volume"),
-                 "warmup": WARMUP, "lifts": lift_a(deload), "cooldown": COOL_LIFT, "swap": False}
+                 "warmup": WARMUP, "lifts": lift_a(s), "cooldown": COOL_LIFT, "swap": False}
         elif name == "Thursday":
-            d = {"kind": "lift", "title": "Lift B · full body", "minutes": 60,
+            d = {"kind": "lift", "title": "Lift B · full body", "minutes": lift_min + 5,
                  "summary": "Deadlift · overhead press · row · knee strength · calf raise · arms · knee raise · side plank · carry",
                  "why": "The second full-body day: different lifts for the same muscles, plus knee and core work for the long run.",
                  "evidence": ev("acsm", "volume"),
-                 "warmup": WARMUP, "lifts": lift_b(deload), "cooldown": COOL_LIFT, "swap": False}
+                 "warmup": WARMUP_B, "lifts": lift_b(s), "cooldown": COOL_LIFT, "swap": False}
         elif name == "Friday":
             d = four_by_four(w)
         else:
             d = dict(REST)
-            if name == "Saturday" and not deload:
+            if name == "Saturday" and w >= 3:
                 d = dict(REST, optional=LIFT_C)
         d = dict(d, date=date.isoformat(), weekday=name)
         d["longevity"] = [L[k] for k in LONGEVITY[d["kind"]]]
@@ -672,7 +686,8 @@ def build_week(w):
         m = MENTAL[((w - 1) * 7 + i) % len(MENTAL)]
         d["mental"] = dict(m, dose="3–5 min, after the workout or any time today")
     if w == 1:
-        days["Tuesday"]["baseline"] = "Week 1 baseline: note your weights for each lift, and at the end do one set of max pull-ups and one max dead hang. Tell Duet the numbers."
+        for nm in ("Tuesday", "Thursday"):
+            days[nm]["baseline"] = "Easy restart: 1 set of each lift, 3–4 good reps left. Write down the weight you use for each lift and reply with your numbers, so next time starts from them."
     cardio = sum(d["minutes"] for d in days.values() if d["kind"] in ("ride", "intervals"))
     rules = RULES + [f"This week's riding: about {cardio} min. Guidelines ask for at least 150 min of moderate activity a week; walks add to it."]
     return {"week": w, "phase": {"id": phase_id, "name": phase_name, "rule": rule},
@@ -682,7 +697,8 @@ def build_week(w):
 def brief_line(w, d):
     url = f"{PAGE}?date={d['date']}"
     if d["kind"] == "lift":
-        main = f"{d['title']}, {d['minutes']} min (home; gym version on the card)"
+        extra = {1: "easy restart: 1 set of each lift, 3–4 reps left; ", 2: "2 sets of each lift; "}.get(w, "")
+        main = f"{d['title']}, {d['minutes']} min ({extra}home; gym version on the card)"
     elif d["kind"] == "rest":
         main = "Rest day. Optional 15 min mobility and a walk in the morning light"
     elif d["kind"] == "ride":
@@ -705,10 +721,9 @@ def main():
             lines[d["date"]] = line
             with open(os.path.join(ROOT, "brief", d["date"] + ".txt"), "w") as f:
                 f.write(line + "\n")
-    # Brief lines keep going past week 12 by repeating weeks 7-12, up to a year.
+    # Brief lines keep going past the last week by repeating it, up to a year.
     for w in range(WEEKS + 1, 53):
-        src = 7 + (w - WEEKS - 1) % 6
-        week = build_week(src)
+        week = build_week(WEEKS)
         for i, d in enumerate(week["days"].values()):
             date = START + dt.timedelta(days=(w - 1) * 7 + i)
             d = dict(d, date=date.isoformat())
@@ -721,7 +736,7 @@ def main():
     meta = {"version": VERSION, "timeZone": "America/New_York", "startDate": START.isoformat(), "weeks": WEEKS,
             "core": CORE, "stretch": STRETCH, "readiness": READINESS,
             "phases": {str(k): v[1] for k, v in PHASES.items()},
-            "afterLastWeek": "Repeats weeks 7–12 until the next block is published."}
+            "afterLastWeek": f"Repeats week {WEEKS} until the evidence review sets the block length."}
     with open(os.path.join(ROOT, "program.json"), "w") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
 
