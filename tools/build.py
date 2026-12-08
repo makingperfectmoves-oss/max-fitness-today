@@ -16,7 +16,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = dt.date(2026, 11, 30)  # Monday of the restart week; the first session is Thursday Dec 3 (Lift B)
 WEEKS = 8  # open-ended: after week 8 the page repeats week 8 until the evidence review sets block length
 PAGE = "https://makingperfectmoves-oss.github.io/max-fitness-today/"
-VERSION = "v6.0 (Dec 2 2026): one merged workout from Claude's and Codex's programs (Max's picks, Dec 2). Restart at week 1 on Thu Dec 3."
+VERSION = "v6.1 (Dec 8 2026): Week B schedule (Max, Dec 7): a 45-min ride every weekday morning, Lift A and Lift B at noon, at home. Exercises unchanged from v6.0."
+# Week B (Max, Dec 7): from this date the Tuesday and Thursday lifts move to noon and a 45-min easy ride goes before them.
+WEEK_B_FROM = dt.date(2026, 12, 8)
+LIFT_TIME = "12:00"
 
 
 def search(q):
@@ -408,7 +411,7 @@ PREP = ["Front and rear lights on (dark until about 6:40).", "Water bottle; add 
         "Squeeze the tires and test the brakes.", "Helmet, phone, ID."]
 
 EFFORT = [
-    {"zone": "Easy (Zone 2)", "feel": "3–4 out of 10. You can talk in full sentences; you could breathe through your nose.", "use": "Monday and Wednesday, warm-ups, cool-downs."},
+    {"zone": "Easy (Zone 2)", "feel": "3–4 out of 10. You can talk in full sentences; you could breathe through your nose.", "use": "The weekday morning rides, warm-ups, cool-downs."},
     {"zone": "Moderate", "feel": "5–6 out of 10. Sentences get short.", "use": "Only the end of the 4×4 warm-up."},
     {"zone": "Hard", "feel": "7–8 out of 10 for now: short phrases, strong but controlled, never a sprint.", "use": "The Friday hard rounds only."},
 ]
@@ -589,13 +592,13 @@ CORE = [
      "who": "Huberman · Peter Attia · Matthew Walker · ACSM", "built": "Your 6:00 wake-up is already fixed. Your watch tracks the rest.",
      "why": "Sleep is when muscle repairs and memory consolidates; short sleep raises the risk of nearly every chronic disease."},
     {"name": "Easy cardio (Zone 2), 150+ min a week", "dose": "Talking pace, most of your cardio",
-     "who": "Peter Attia · Huberman · WHO and ACSM guidelines", "built": "Monday and Wednesday rides, plus walks.",
+     "who": "Peter Attia · Huberman · WHO and ACSM guidelines", "built": "A 45-min ride every weekday morning (Week B), plus walks.",
      "why": EV["zone2"]["text"]},
     {"name": "One hard cardio session a week", "dose": "Intervals like the Norwegian 4×4",
      "who": "Peter Attia · Huberman · Helgerud et al.", "built": "Friday 4×4.",
      "why": EV["vo2"]["text"]},
     {"name": "Strength training 2+ days a week", "dose": "All major muscles, near failure, getting heavier over time",
-     "who": "Peter Attia · Jeff Nippard · ATHLEAN-X · ACSM", "built": "Lift A Tuesday, Lift B Thursday, optional Lift C Saturday.",
+     "who": "Peter Attia · Jeff Nippard · ATHLEAN-X · ACSM", "built": "Lift A Tuesday noon, Lift B Thursday noon, optional Lift C Saturday.",
      "why": "Muscle and strength protect blood sugar, bones and independence; strength falls fastest after 50 unless trained."},
     {"name": "Enough protein", "dose": "About 1.6 g per kg of body weight a day, spread over meals",
      "who": "Peter Attia · Huberman · Jeff Nippard", "built": "Protein with breakfast after training.",
@@ -680,6 +683,11 @@ def build_week(w):
             if name == "Saturday" and w >= 3:
                 d = dict(REST, optional=LIFT_C)
         d = dict(d, date=date.isoformat(), weekday=name)
+        if d["kind"] == "lift" and date >= WEEK_B_FROM:
+            # Week B: the morning ride first, the lift at noon (about an hour).
+            d["ride"] = dict(easy_ride(w, name), date=date.isoformat(), weekday=name)
+            d["liftTime"] = LIFT_TIME
+            d["summary"] = f"Morning: {d['ride']['minutes']}-min easy ride. Noon: " + d["summary"]
         d["longevity"] = [L[k] for k in LONGEVITY[d["kind"]]]
         days[name] = d
     for i, d in enumerate(days.values()):
@@ -688,7 +696,7 @@ def build_week(w):
     if w == 1:
         for nm in ("Tuesday", "Thursday"):
             days[nm]["baseline"] = "Easy restart: 1 set of each lift, 3–4 good reps left. Write down the weight you use for each lift and reply with your numbers, so next time starts from them."
-    cardio = sum(d["minutes"] for d in days.values() if d["kind"] in ("ride", "intervals"))
+    cardio = sum(d["minutes"] for d in days.values() if d["kind"] in ("ride", "intervals")) + sum(d["ride"]["minutes"] for d in days.values() if d.get("ride"))
     rules = RULES + [f"This week's riding: about {cardio} min. Guidelines ask for at least 150 min of moderate activity a week; walks add to it."]
     return {"week": w, "phase": {"id": phase_id, "name": phase_name, "rule": rule},
             "days": days, "swap": SWAP, "daily": [L["water"]["dose"] + ".", "Protein with breakfast after training."], "rules": rules}
@@ -699,6 +707,8 @@ def brief_line(w, d):
     if d["kind"] == "lift":
         extra = {1: "easy restart: 1 set of each lift, 3–4 reps left; ", 2: "2 sets of each lift; "}.get(w, "")
         main = f"{d['title']}, {d['minutes']} min ({extra}home; gym version on the card)"
+        if d.get("ride"):
+            main = f"Easy ride {d['ride']['minutes']} min in the morning (bad weather: kettlebell circuit), then {d['title']} around noon, about an hour ({extra}home)"
     elif d["kind"] == "rest":
         main = "Rest day. Optional 15 min mobility and a walk in the morning light"
     elif d["kind"] == "ride":
