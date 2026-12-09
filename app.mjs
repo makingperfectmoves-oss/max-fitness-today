@@ -157,7 +157,7 @@ function fullLink(v) {
   if (!v) return null;
   const href = v.yt ? ytWatch(v) : v.url;
   return el('a', { class: 'vfull', href, target: '_blank', rel: 'noopener' },
-    el('b', {}, v.yt ? 'Watch the full video' : 'Read the full guide'),
+    el('b', {}, v.yt ? 'Watch the full video' : /youtube\.com\/results/.test(v.url) ? 'Find the full video on YouTube' : 'Read the full guide'),
     el('span', {}, [v.title, v.by, v.t ? `starts at ${mmss(v.t)}` : ''].filter(Boolean).join(' · ')));
 }
 // Moves that need no demo: riding, walking, breathing, and the ramp-up sets of the first lift.

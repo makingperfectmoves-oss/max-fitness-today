@@ -1,5 +1,5 @@
 {
- "version": "v6.1 (Dec 8 2026): Week B schedule (Max, Dec 7): a 45-min ride every weekday morning, Lift A and Lift B at noon, at home. Exercises unchanged from v6.0.",
+ "version": "v7.0 (Dec 9 2026): Max's Dec 9 mix: a 45-min ride every weekday morning, full-body lifts at noon Mon/Wed/Fri at home, intervals on Thursday; evidence changes 2, 3, 4, 5, 7, 8 and 2–3 reps left.",
  "timeZone": "America/New_York",
  "startDate": "2026-11-30",
  "weeks": 8,
@@ -29,14 +29,14 @@
    "name": "One hard cardio session a week",
    "dose": "Intervals like the Norwegian 4×4",
    "who": "Peter Attia · Huberman · Helgerud et al.",
-   "built": "Friday 4×4.",
+   "built": "Thursday interval ride, building to the full 4×4.",
    "why": "Cardio fitness was one of the strongest predictors of long life in 120,000 treadmill tests (Mandsager et al., JAMA Netw Open, 2018)."
   },
   {
    "name": "Strength training 2+ days a week",
    "dose": "All major muscles, near failure, getting heavier over time",
    "who": "Peter Attia · Jeff Nippard · ATHLEAN-X · ACSM",
-   "built": "Lift A Tuesday noon, Lift B Thursday noon, optional Lift C Saturday.",
+   "built": "Full body at noon: Lift A Monday, Lift B Wednesday, Lift A Friday.",
    "why": "Muscle and strength protect blood sugar, bones and independence; strength falls fastest after 50 unless trained."
   },
   {
@@ -246,7 +246,7 @@
   "3": "Build",
   "4": "Build",
   "5": "Build",
-  "6": "Build",
+  "6": "Lighter week",
   "7": "Build",
   "8": "Build"
  },
