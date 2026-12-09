@@ -233,6 +233,29 @@
     .wx.bad{background:color-mix(in srgb,#c8372d 16%,var(--card))}
     ul.wxl{margin:6px 0 4px;padding-left:1.1rem}
     ul.wxl li{margin:3px 0}
+    /* Today's call (Dec 7 look) */
+    .call{margin:14px 0 0;background:var(--card);border-radius:20px;padding:14px 16px;border-left:8px solid var(--soft)}
+    .call[data-level="go"]{border-left-color:#1f8a5b}
+    .call[data-level="watch"]{border-left-color:#d9a21b}
+    .call[data-level="switch"]{border-left-color:#c8372d;background:color-mix(in srgb,#c8372d 10%,var(--card))}
+    .callt{margin:4px 0 0;font-family:var(--display);font-size:1.18rem;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+    .callf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;font-size:.85rem;color:var(--soft)}
+    .callf .date{padding:4px 10px;min-height:34px}
+    /* One media look for every move */
+    .media{display:grid;gap:8px;margin:10px 0 6px}
+    .fig.strip img{aspect-ratio:auto}
+    .missing{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:2px dashed var(--line);border-radius:14px;padding:8px 10px;font-size:.85rem;color:var(--soft)}
+    .missing[hidden]{display:none}
+    .missing b{flex:none;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);background:var(--faint);border-radius:6px;padding:2px 6px}
+    .vfull{display:flex;flex-direction:column;gap:2px;border-radius:14px;padding:10px 14px 10px 44px;background:var(--faint);color:var(--ink);text-decoration:none;position:relative;min-height:48px;justify-content:center}
+    .vfull::before{content:"";position:absolute;left:14px;top:50%;margin-top:-9px;border-left:15px solid var(--k,var(--sun));border-top:9px solid transparent;border-bottom:9px solid transparent}
+    .vfull b{font-size:.95rem}
+    .vfull span{font-size:.8rem;color:var(--soft)}
+    .repl{font-size:.88rem;margin:2px 0 4px;color:var(--soft)}
+    .repl b{color:var(--ink);font-weight:650}
+    .lift.mv .lh{grid-template-columns:auto 1fr auto;align-items:center}
+    .lift.mv .lh h3{font-size:1.08rem}
+    .lift.mv .lh .num{font-size:1.25rem}
     footer{color:var(--soft);font-size:.8rem;margin-top:28px}
   </style>
 </head>
@@ -257,7 +280,7 @@
     <main id="main" aria-live="polite"><p>Loading today's workout.</p></main>
     <footer>
       <p>General fitness programming, not medical advice. Stop for chest pain, faintness, unusual breathlessness or sharp pain.</p>
-      <p>Videos belong to their creators and play from YouTube. Moving demos play from ATHLEAN-X, Fitbod and the other sites named under each one. Pictures come from Codex's Workout Hub. Ticks, weights, your readiness answer and your location stay on this phone only.</p>
+      <p>Videos belong to their creators: the page links to them on YouTube or their own sites and copies none. Moving demos play from ATHLEAN-X, Fitbod and the other sites named under each one. Photos come from Codex's Workout Hub. Ticks, weights, your readiness answer and your location stay on this phone; the location is sent only to Open-Meteo and the National Weather Service for the forecast.</p>
       <p id="version"></p>
     </footer>
   </div>

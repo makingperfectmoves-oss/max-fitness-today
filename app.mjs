@@ -1,4 +1,5 @@
 import { easternDate, validDate } from './date.mjs';
+import { slots, dayCall, rideLines, clockET } from './weather.mjs';
 
 const $ = id => document.getElementById(id);
 const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -101,36 +102,6 @@ function still(p, cls = 'fig') {
   if (!p) return null;
   return el('figure', { class: cls }, el('img', { src: p.src, alt: p.cap, loading: 'lazy' }), el('figcaption', {}, p.cap, p.note ? ` · ${p.note}` : ''));
 }
-// One media box per lift: moving demo, pictures, coach video. Tabs pick which one shows.
-function mediaTabs(ex, g) {
-  const opts = [];
-  const c = g ? (ex.gymClip || (ex.gymVideo ? null : ex.clip)) : ex.clip;
-  if (c) opts.push(['Demo', () => loop(c, () => fallback())]);
-  if (ex.pic && !g) opts.push(['Pictures', () => still(ex.pic)]);
-  const v = g && ex.gymVideo ? ex.gymVideo : ex.video;
-  if (v) opts.push([v.yt ? 'Coach video' : 'Coach guide', () => media(v)]);
-  if (!opts.length) return null;
-  const box = el('div', { class: 'mbox' });
-  // If the demo clip can't load, quietly show the next option instead.
-  const fallback = () => {
-    const rest = opts.slice(1);
-    if (!rest.length) { box.replaceChildren(el('p', { class: 'src' }, 'The demo did not load.')); return; }
-    opts.splice(0, 1); bar?.querySelector('button')?.remove();
-    bar?.querySelector('button')?.setAttribute('aria-pressed', 'true');
-    box.replaceChildren(opts[0][1]());
-  };
-  let bar = null;
-  box.append(opts[0][1]());
-  if (opts.length === 1) return box;
-  bar = el('div', { class: 'mtabs', role: 'group', 'aria-label': `How ${ex.name} looks` });
-  for (const [name, make] of opts) {
-    const b = el('button', { type: 'button', 'aria-pressed': String(name === opts[0][0]) }, name);
-    b.addEventListener('click', () => { bar.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); box.replaceChildren(make()); });
-    bar.append(b);
-  }
-  return el('div', {}, bar, box);
-}
-
 const evidence = list => (list || []).map(e => el('p', { class: 'ev' }, e.text, e.url ? [' ', el('a', { href: e.url, target: '_blank', rel: 'noopener' }, 'Source')] : null));
 
 /* ---------- Progress ---------- */
@@ -181,16 +152,52 @@ function loopChip(c) {
   return b;
 }
 
+/* ---------- One look for every move: demo, start-to-finish photos, full video ---------- */
+function fullLink(v) {
+  if (!v) return null;
+  const href = v.yt ? ytWatch(v) : v.url;
+  return el('a', { class: 'vfull', href, target: '_blank', rel: 'noopener' },
+    el('b', {}, v.yt ? 'Watch the full video' : /youtube\.com\/results/.test(v.url) ? 'Find the full video on YouTube' : 'Read the full guide'),
+    el('span', {}, [v.title, v.by, v.t ? `starts at ${mmss(v.t)}` : ''].filter(Boolean).join(' · ')));
+}
+// Moves that need no demo: riding, walking, breathing, and the ramp-up sets of the first lift.
+const NO_MEDIA = /^(Easy spin|Easy walk|Walk in the morning|Physiological sighs|First lift)/;
+function mediaBlock(x, g, isLift = false) {
+  if (NO_MEDIA.test(x.name)) return null;
+  const c = g ? (x.gymClip || x.clip) : x.clip;
+  const homeOnly = g && !x.gymClip && x.clip;
+  const v = g && x.gymVideo ? x.gymVideo : x.video;
+  const gaps = [];
+  const parts = [];
+  if (c) parts.push(loop(homeOnly ? { ...c, note: 'home version' } : c, () => { box.querySelector('.fig')?.remove(); addGap('Demo missing'); }));
+  else gaps.push('Demo missing');
+  if (x.pic) parts.push(still(g ? { ...x.pic, note: 'home version' } : x.pic, 'fig strip'));
+  else gaps.push('Photos missing');
+  if (!v && isLift) gaps.push('Full video missing');
+  const gapBox = el('div', { class: 'missing' });
+  const paintGaps = () => {
+    gapBox.replaceChildren(...gaps.map(t => el('b', {}, t)), el('span', {}, !c && !x.pic && !v ? 'Follow the cue above.' : v && !c ? 'Use the full video below.' : ''));
+    gapBox.hidden = !gaps.length;
+  };
+  const addGap = t => { if (!gaps.includes(t)) gaps.unshift(t); paintGaps(); };
+  paintGaps();
+  const box = el('div', { class: 'media' }, gapBox, parts, fullLink(v));
+  return box;
+}
+
 function liftTile(ex, i, date) {
   const gym = loc === 'gym';
   let other = false;
   const where = el('div', { class: 'where' });
   const vid = el('div', {});
+  const repl = el('p', { class: 'repl' });
   const swap = el('button', { type: 'button', class: 'swap' });
   const paint = () => {
     const g = gym !== other;
     where.replaceChildren(el('span', { class: 'lab' }, g ? 'Gym' : 'Home'), el('span', {}, g ? ex.gym : ex.home));
-    vid.replaceChildren(mediaTabs(ex, g));
+    repl.replaceChildren(...(g ? [] : [el('b', {}, 'Replaces at the gym: '), ex.gym]));
+    repl.hidden = g;
+    vid.replaceChildren(mediaBlock(ex, g, true));
     swap.textContent = other ? 'Back' : (gym ? 'See the home version' : 'See the gym version');
   };
   swap.addEventListener('click', () => { other = !other; paint(); });
@@ -205,7 +212,7 @@ function liftTile(ex, i, date) {
   return el('div', { class: 'lift' },
     el('div', { class: 'lh' }, el('span', { class: 'num' }, String(i + 1).padStart(2, '0')), el('h3', {}, ex.name), el('span', { class: 'dose' }, `${setCount(ex, date)}×${ex.reps}`)),
     el('div', { class: 'lmeta' }, `Rest ${ex.rest >= 120 ? ex.rest / 60 + ' min' : ex.rest + ' sec'} · ticking a set starts the timer · ${ex.source}`),
-    vid, where, swap,
+    vid, where, repl, swap,
     ex.noGear ? el('p', { class: 'nogear' }, ex.noGear) : null,
     el('p', { class: 'why' }, ex.why),
     sets,
@@ -216,6 +223,20 @@ function liftTile(ex, i, date) {
       el('dl', {}, el('dt', {}, 'Progress'), el('dd', {}, ex.progress), el('dt', {}, 'Evidence'), el('dd', {}, evidence(ex.evidence)),
         ex.limits ? [el('dt', {}, 'Limits'), el('dd', {}, ex.limits)] : null),
       el('p', { class: 'src' }, el('a', { href: ex.demo, target: '_blank', rel: 'noopener' }, `More ${ex.source.split(' · ')[0]} videos`))));
+}
+
+// Warm-up and cool-down moves get the same tile as the lifts: number, demo, photos, full video, one tick.
+function moveTile(x, key, i, firstLift) {
+  const g = loc === 'gym';
+  const ramp = /^First lift/.test(x.name);
+  const where = g ? x.gym : x.home;
+  return el('div', { class: 'lift mv' },
+    el('div', { class: 'lh' }, el('span', { class: 'num' }, String(i).padStart(2, '0')), el('h3', {}, x.name), toggle(key, `${x.name} done`)),
+    el('div', { class: 'lmeta' }, `${x.dose} · ${x.source}`),
+    el('p', { class: 'why', style: 'margin-top:0' }, x.cue),
+    where && !/^Floor\.?$/.test(where) ? el('div', { class: 'where' }, el('span', { class: 'lab' }, g ? 'Gym' : 'Home'), el('span', {}, where)) : null,
+    ramp ? el('p', { class: 'ds' }, `Same move as lift 1 below${firstLift ? ` (${firstLift})` : ''}: its demo and photos are there.`) : mediaBlock(x, g),
+    x.why ? el('p', { class: 'why-s' }, x.why) : null);
 }
 
 // Readiness: "so-so" drops one set from each lift (never below 1), as in Codex's hub.
@@ -250,9 +271,8 @@ function stretchNode(n, day, open) {
     meta.stretch.map((x, i) => moveRow(x, `st:${day.date}:${i}`))], open);
 }
 
-function coolNode(n, clock, day) {
-  const c = day.cooldown;
-  return node(n, clock, `Cool-down · ${c.minutes} min`, [el('p', { class: 'lead' }, c.goal), c.items.map((x, i) => moveRow(x, `cd:${day.date}:${i}`))]);
+function coolNode(n, clock, day, c = day.cooldown, tag = '') {
+  return node(n, clock, `Cool-down · ${c.minutes} min`, [el('p', { class: 'lead' }, c.goal), c.items.map((x, i) => moveTile(x, `cd:${day.date}:${tag}${i}`, i + 1))]);
 }
 
 function logText(day) {
@@ -267,7 +287,7 @@ function logCore(day) {
     const w = store.get(`wt:${ex.name}`, '');
     return `${ex.name}${w ? ' ' + w : ''}: ${done}/${setCount(ex, day.date)} sets`;
   });
-  return `Done: ${day.title} (${loc}), ${d}. ${parts.join('; ')}.`;
+  return `Done: ${day.ride ? `ride ${day.ride.minutes} min + ` : ''}${day.title} (${loc}), ${d}. ${parts.join('; ')}.`;
 }
 function logNode(n, day) {
   const ta = el('textarea', { class: 'log', readonly: '', 'aria-label': 'Text for Genesis' });
@@ -281,82 +301,90 @@ function logNode(n, day) {
   return node(n, 'DONE', 'Tell Genesis', [el('p', { class: 'lead' }, 'One tap copies your ticks and weights. Or just say "done", "skip", or your numbers.'), btn, ta]);
 }
 
-/* ---------- Ride weather: rain, storms and wind for the ride itself ----------
-   Codex's hub checked rain every 15 minutes, lightning, alerts and wind for out-and-back.
-   Here the location stays on this phone (never in the public page): Open-Meteo for the
-   15-minute forecast and wind, the National Weather Service for alerts. */
-const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
-const dirName = deg => COMPASS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
-const clockET = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' });
-function meanDir(degs) {
-  const x = degs.reduce((a, d) => a + Math.cos(d * Math.PI / 180), 0), y = degs.reduce((a, d) => a + Math.sin(d * Math.PI / 180), 0);
-  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+/* ---------- Weather: the day's call and the ride panel ----------
+   The phone's location is asked for each time the page opens (rounded to about 1 km) and stays
+   on this phone. Only Open-Meteo and the National Weather Service see it, to answer the forecast.
+   The page never names or draws a route: wind is given for riding north and riding south. */
+const LEAVE = { ride: '06:15', intervals: '06:15', rest: '07:00', lift: '07:00' };
+const callKind = day => day.ride ? 'ride' : day.kind;
+const leaveKey = day => `leave:${callKind(day) === 'rest' || callKind(day) === 'lift' ? 'walk' : 'ride'}`;
+const leaveOf = day => store.get(leaveKey(day), LEAVE[callKind(day)]);
+function etToMs(date, hhmm) {
+  const guess = Date.parse(`${date}T${hhmm}:00Z`);
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+    .formatToParts(guess).map(x => [x.type, x.value]));
+  return guess + (guess - Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`));
 }
-export function rideCall({ thunder, alerts, rainIn, pop, wind, gust, from }) {
-  const storm = thunder || alerts.some(a => /thunder|tornado|hurricane|tropical|lightning/i.test(a));
-  const verdict = storm ? 'Storms nearby: do the kettlebell circuit.'
-    : rainIn >= 0.05 || pop >= 60 ? 'Rain likely during the ride: do the kettlebell circuit.'
-    : pop >= 30 || rainIn > 0 ? 'Some chance of rain: check the radar before you go.' : 'Good to ride.';
-  const windLine = wind < 4 ? 'Almost no wind: any direction works.'
-    : `Wind from the ${from} at ${wind} mph${gust > wind + 3 ? `, gusts ${gust}` : ''}. Head out toward the ${from}, into the wind, so it pushes you home when you're tired.` +
-      (gust >= 25 ? ' Gusty: easy on bridges and open stretches.' : '');
-  return { verdict, windLine, swap: verdict.includes('kettlebell') };
+let fc = null, fcAsk = null;
+function position() {
+  return new Promise(res => {
+    const saved = store.get('geo', '');
+    const fallback = () => res(saved ? saved.split(',') : null);
+    if (!navigator.geolocation) return fallback();
+    navigator.geolocation.getCurrentPosition(p => {
+      const v = [p.coords.latitude.toFixed(2), p.coords.longitude.toFixed(2)];
+      store.set('geo', v.join(',')); res(v);
+    }, fallback, { timeout: 10000, maximumAge: 30 * 6e4 });
+  });
 }
-async function weather(box, ask, minutes) {
-  const saved = store.get('geo', '');
-  let lat, lon;
-  if (saved) [lat, lon] = saved.split(',');
-  else if (ask) {
-    box.textContent = 'Finding your location…';
-    try {
-      const p = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, { timeout: 10000 }));
-      lat = p.coords.latitude.toFixed(2); lon = p.coords.longitude.toFixed(2); store.set('geo', `${lat},${lon}`);
-    } catch { box.textContent = 'Location was not shared. Check your weather app.'; return; }
-  } else return;
-  box.textContent = 'Checking rain, storms and wind for your ride…';
-  const now = Date.now(), end = now + (minutes + 15) * 6e4;
-  try {
+async function forecast(force) {
+  if (fc && !force && Date.now() - fc.at < 10 * 6e4) return fc;
+  if (fcAsk && !force) return fcAsk;
+  fcAsk = (async () => {
+    const pos = await position();
+    if (!pos) throw new Error('location');
+    const [lat, lon] = pos;
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       '&minutely_15=precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,apparent_temperature' +
-      '&hourly=precipitation_probability&daily=sunrise&forecast_minutely_15=16&past_minutely_15=1&forecast_hours=4&forecast_days=1' +
+      '&hourly=precipitation_probability&daily=sunrise&forecast_minutely_15=40&past_minutely_15=1&forecast_hours=11&forecast_days=1' +
       '&timezone=America%2FNew_York&wind_speed_unit=mph&precipitation_unit=inch&temperature_unit=fahrenheit&timeformat=unixtime';
     const [om, al] = await Promise.all([
       fetch(u).then(r => { if (!r.ok) throw new Error('forecast'); return r.json(); }),
       fetch(`https://api.weather.gov/alerts/active?point=${lat},${lon}`, { headers: { Accept: 'application/geo+json' } }).then(r => r.json()).catch(() => null)]);
-    const q = om.minutely_15;
-    const idx = q.time.map((t, i) => [t * 1000, i]).filter(([t]) => t >= now - 9e5 && t <= end).map(([, i]) => i);
-    if (!idx.length) throw new Error('no samples');
-    const pick = k => idx.map(i => q[k][i]).filter(v => v != null);
-    const h = om.hourly;
-    const pops = h.time.map((t, i) => [t * 1000, h.precipitation_probability[i]]).filter(([t]) => t >= now - 36e5 && t <= end).map(([, p]) => p ?? 0);
-    const alerts = (al?.features || []).map(f => f.properties.event);
-    const wind = Math.round(pick('wind_speed_10m').reduce((a, b) => a + b, 0) / Math.max(1, pick('wind_speed_10m').length));
-    const call = rideCall({
-      thunder: pick('weather_code').some(c => c >= 95), alerts,
-      rainIn: pick('precipitation').reduce((a, b) => a + b, 0), pop: Math.max(0, ...pops),
-      wind, gust: Math.round(Math.max(0, ...pick('wind_gusts_10m'))), from: dirName(meanDir(pick('wind_direction_10m'))),
-    });
-    const t = Math.round(q.temperature_2m[idx[0]]), feels = Math.round(q.apparent_temperature[idx[0]]);
-    const sunrise = om.daily?.sunrise?.[0] ? om.daily.sunrise[0] * 1000 : null;
-    box.classList.toggle('bad', call.swap);
-    box.replaceChildren(el('b', {}, call.verdict), el('ul', { class: 'wxl' },
-      el('li', {}, call.windLine),
-      el('li', {}, `${t}°F, feels like ${feels}°F. Rain chance up to ${Math.max(0, ...pops)}% until ${clockET(end)}.` + (feels >= 82 ? ' Warm and humid: extra water and electrolytes.' : '')),
-      sunrise && sunrise > now ? el('li', {}, `Sunrise ${clockET(sunrise)}: lights on until then.`) : null,
-      alerts.length ? el('li', {}, `Weather alert: ${[...new Set(alerts)].join(', ')}.`) : null),
-      el('p', { class: 'src' }, `Checked ${clockET(now)} for the next ${minutes + 15} min. Open-Meteo and the National Weather Service.`));
-  } catch {
-    try {
-      const pt = await (await fetch(`https://api.weather.gov/points/${lat},${lon}`)).json();
-      const fc = await (await fetch(pt.properties.forecastHourly)).json();
-      const next = fc.properties.periods.filter(p => new Date(p.endTime) > now).slice(0, 3);
-      const rain = Math.max(...next.map(p => p.probabilityOfPrecipitation?.value || 0));
-      const storm = next.some(p => /thunder|lightning/i.test(p.shortForecast));
-      const p0 = next[0];
-      box.replaceChildren(el('b', {}, storm ? 'Storms nearby: do the kettlebell circuit.' : rain >= 60 ? 'Rain likely: do the kettlebell circuit.' : rain >= 30 ? 'Some chance of rain: check the radar first.' : 'Good to ride.'),
-        `Next 3 hours: ${p0.temperature}°${p0.temperatureUnit}, ${p0.shortForecast.toLowerCase()}, rain up to ${rain}%, wind ${p0.windDirection} ${p0.windSpeed}.`);
-    } catch { box.textContent = 'The forecast did not load. Check your weather app.'; }
-  }
+    fc = { at: Date.now(), sl: slots(om), alerts: (al?.features || []).map(f => f.properties.event), sunrise: om.daily?.sunrise?.[0] ? om.daily.sunrise[0] * 1000 : null };
+    return fc;
+  })().finally(() => { fcAsk = null; });
+  return fcAsk;
+}
+const leaveAt = day => Math.max(etToMs(day.date, leaveOf(day)), Date.now());
+
+function planCall(day) {
+  if (day.ride) return `Ride ${day.ride.minutes} min in the morning, then ${day.title.split(' · ')[0]} around noon. The weather call shows on the day.`;
+  if (day.kind === 'rest') return 'Rest day. Optional mobility and a walk in the morning light.';
+  if (day.kind === 'lift') return `${day.title} at home. Weather doesn't change it.`;
+  return `${day.title}, ${day.minutes} min. The weather call shows on the day.`;
+}
+function callCard(day, isToday) {
+  const text = el('p', { class: 'callt' }, isToday ? 'Checking the weather where you are…' : planCall(day));
+  const box = el('section', { class: 'call', 'aria-live': 'polite' }, el('div', { class: 'kicker' }, isToday ? "Today's call" : 'The plan'), text);
+  if (!isToday) return box;
+  const t = el('input', { type: 'time', value: leaveOf(day), class: 'date', 'aria-label': callKind(day) === 'rest' || callKind(day) === 'lift' ? 'Walk time' : 'Leaving time' });
+  t.addEventListener('change', () => { if (t.value) { store.set(leaveKey(day), t.value); paintView(); } });
+  const foot = el('div', { class: 'callf' }, el('span', {}, callKind(day) === 'rest' || callKind(day) === 'lift' ? 'Walk at' : 'Leaving at'), t);
+  box.append(foot);
+  forecast().then(f => {
+    const c = dayCall({ kind: callKind(day) === 'intervals' ? 'ride' : callKind(day), leave: leaveAt(day), sl: f.sl, alerts: f.alerts, sunrise: f.sunrise, minutes: day.ride?.minutes ?? day.minutes });
+    if (!c) { text.textContent = planCall(day); return; }
+    box.dataset.level = c.level; text.textContent = c.text;
+    foot.append(el('span', { class: 'src' }, `Checked ${clockET(f.at)} where you are`));
+  }).catch(e => {
+    text.textContent = e.message === 'location' ? 'Location is off, so there is no weather call. Allow location for this page, then tap Try again.' : 'The forecast did not load. Check your weather app.';
+    const b = el('button', { type: 'button', class: 'chipbtn' }, 'Try again');
+    b.addEventListener('click', () => { forecast(true).then(() => paintView()).catch(() => {}); });
+    foot.append(b);
+  });
+  return box;
+}
+
+function weatherPanel(box, day, minutes) {
+  box.textContent = 'Checking wind, gusts and rain for your ride…';
+  forecast().then(f => {
+    const r = rideLines({ sl: f.sl, leave: leaveAt(day), minutes, alerts: f.alerts, sunrise: f.sunrise });
+    if (!r) { box.textContent = 'The forecast does not reach your ride time yet.'; return; }
+    box.classList.toggle('bad', r.level === 'switch');
+    box.replaceChildren(el('ul', { class: 'wxl' }, r.lines.map(x => el('li', {}, x))),
+      el('p', { class: 'src' }, `Checked ${clockET(f.at)} for ${minutes + 15} min from ${clockET(leaveAt(day))}. Open-Meteo and the National Weather Service.`));
+  }).catch(e => { box.textContent = e.message === 'location' ? 'Location is off. Allow it for this page to see wind and rain for your ride.' : 'The forecast did not load. Check your weather app.'; });
 }
 
 /* ---------- Ride timer: calls each block of the ride (Codex's v3 ride timeline) ---------- */
@@ -418,7 +446,8 @@ function rideTimeline(day) {
 /* ---------- Views ---------- */
 function brief(day, week) {
   return el('section', { class: 'brief' },
-    el('div', { class: 'tags' }, el('span', { class: 'tag k' }, KIND[day.kind][0]), el('span', { class: 'tag' }, `About ${day.minutes} min`),
+    el('div', { class: 'tags' }, el('span', { class: 'tag k' }, day.ride ? 'Ride + strength' : KIND[day.kind][0]),
+      el('span', { class: 'tag' }, day.ride ? `Ride ${day.ride.minutes} min · lift about 1 h at noon` : `About ${day.minutes} min`),
       day.kind === 'lift' ? el('span', { class: 'tag' }, loc === 'gym' ? 'Gym' : 'Home · floor, chair, your weights') : null),
     el('p', { class: 'disp', style: 'font-size:1.05rem;font-weight:600' }, day.summary),
     day.why ? el('p', {}, day.why) : null,
@@ -429,32 +458,40 @@ function brief(day, week) {
     el('div', { class: 'rule' }, el('b', {}, `This week · ${week.phase.name}. `), week.phase.rule));
 }
 
+function rideNodes(n, rd, week, isToday, clock) {
+  const box = el('div', { class: 'wx' }, isToday ? 'Wind, gusts and rain for your ride show here.' : 'The weather check works on the day itself.');
+  if (isToday) weatherPanel(box, rd, rd.minutes);
+  const out = [node(n++, `BEFORE ${clock}`, 'Ride prep', [rd.prep.map((x, i) => el('div', { class: 'row' }, toggle(`prep:${rd.date}:${i}`, x), el('div', {}, x))),
+    el('div', { class: 'part' }, 'Ride weather'), box])];
+  const rideParts = [el('ol', { class: 'plain' }, rd.how.map(x => el('li', {}, x)))];
+  if (rd.timeline) rideParts.push(rideTimeline(rd));
+  rideParts.push(el('table', { class: 'eff' }, el('tbody', {}, rd.effort.map(e => el('tr', {}, el('td', {}, e.zone), el('td', {}, e.feel, el('br'), el('span', { class: 'src' }, e.use)))))),
+    el('details', { class: 'more' }, el('summary', {}, week.swap.title), media(week.swap.video), el('ol', { class: 'plain' }, week.swap.how.map(x => el('li', {}, x))), el('p', { class: 'src' }, week.swap.note)));
+  out.push(node(n++, clock, `${rd.title} · ${rd.minutes} min`, rideParts));
+  out.push(coolNode(n++, `AFTER THE RIDE · ${rd.cooldown.minutes} MIN`, rd, rd.cooldown, 'r'));
+  return out;
+}
+const addClock = (hhmm, m) => { const [h, mm] = hhmm.split(':').map(Number); const t = h * 60 + mm + m; return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
 function todayView(week, day, isToday) {
-  const parts = [brief(day, week)];
+  const parts = [callCard(day, isToday), brief(day, week)];
   const tl = el('div', { class: 'tl' });
   let n = 1;
   if (day.kind !== 'rest' && meta.readiness) tl.append(readyNode(n++, day));
+  if (day.ride) { const r = rideNodes(n, day.ride, week, isToday, addClock(leaveOf(day), 0)); tl.append(...r); n += r.length; }
   if (day.kind === 'lift') {
     const wu = day.warmup.reduce((a, p) => a + p.minutes, 0);
-    tl.append(node(n++, '0:00', `Warm-up · ${wu} min`, [el('p', { class: 'lead' }, 'Get warm, armor the joints, rehearse the moves, then two lighter sets of the first lift.'),
-      day.warmup.map((p, pi) => [el('div', { class: 'part' }, p.part, el('small', {}, `  ${p.minutes} min · ${p.goal}`)), p.items.map((x, xi) => moveRow(x, `wu:${day.date}:${pi}:${xi}`))])]));
-    tl.append(node(n++, hm(wu), 'Main lifts · about 40 min', day.lifts.map((ex, i) => liftTile(ex, i, day.date))));
-    tl.append(coolNode(n++, hm(wu + 40), day));
+    const t0 = day.liftTime || '0:00', at = m => day.liftTime ? addClock(t0, m) : hm(m);
+    let k = 0;
+    tl.append(node(n++, day.liftTime ? `NOON · ${t0}` : t0, `Warm-up · ${wu} min`, [el('p', { class: 'lead' }, day.liftTime ? 'You have been sitting since the ride: get warm, armor the joints, rehearse the moves, then two lighter sets of the first lift.' : 'Get warm, armor the joints, rehearse the moves, then two lighter sets of the first lift.'),
+      day.warmup.map((p, pi) => [el('div', { class: 'part' }, p.part, el('small', {}, `  ${p.minutes} min · ${p.goal}`)), p.items.map((x, xi) => moveTile(x, `wu:${day.date}:${pi}:${xi}`, ++k, day.lifts[0].name))])]));
+    tl.append(node(n++, at(wu), 'Main lifts · about 40 min', day.lifts.map((ex, i) => liftTile(ex, i, day.date))));
+    tl.append(coolNode(n++, at(wu + 40), day));
   } else if (day.kind === 'rest') {
     tl.append(node(n++, 'MORNING · OPTIONAL', 'Mobility and a walk', [el('p', { class: 'lead' }, day.why), day.mobility.map((x, i) => moveRow(x, `mob:${day.date}:${i}`)),
       day.optional ? el('details', { class: 'more' }, el('summary', {}, day.optional.title), el('ol', { class: 'plain' }, day.optional.how.map(x => el('li', {}, x))), el('p', { class: 'src' }, day.optional.note)) : null]));
   } else {
-    const box = el('div', { class: 'wx' }, isToday ? 'Tap for rain, storms and which way to ride out, for your ride window where you are.' : 'The weather check works on the day itself.');
-    const wbtn = el('button', { type: 'button', class: 'btn ghost' }, 'Check ride weather and wind');
-    wbtn.addEventListener('click', () => weather(box, true, day.minutes));
-    if (isToday && store.get('geo', '')) weather(box, false, day.minutes);
-    tl.append(node(n++, 'BEFORE YOU GO', 'Ride prep', [day.prep.map((x, i) => el('div', { class: 'row' }, toggle(`prep:${day.date}:${i}`, x), el('div', {}, x))), wbtn, box]));
-    const rideParts = [el('ol', { class: 'plain' }, day.how.map(x => el('li', {}, x)))];
-    if (day.timeline) rideParts.push(rideTimeline(day));
-    rideParts.push(el('table', { class: 'eff' }, el('tbody', {}, day.effort.map(e => el('tr', {}, el('td', {}, e.zone), el('td', {}, e.feel, el('br'), el('span', { class: 'src' }, e.use)))))),
-      el('details', { class: 'more' }, el('summary', {}, week.swap.title), media(week.swap.video), el('ol', { class: 'plain' }, week.swap.how.map(x => el('li', {}, x))), el('p', { class: 'src' }, week.swap.note)));
-    tl.append(node(n++, '0:00', `${day.title} · ${day.minutes} min`, rideParts));
-    tl.append(coolNode(n++, hm(day.minutes), day));
+    const r = rideNodes(n, day, week, isToday, addClock(leaveOf(day), 0)); tl.append(...r); n += r.length;
   }
   const mind = mindNode(n, day);
   if (mind) { tl.append(mind); n++; }
@@ -472,7 +509,7 @@ function weekView(week, date) {
     const d = week.days[nm], ds = addDays(monday, i);
     const b = el('button', { type: 'button', class: `wd${ds === today ? ' today' : ''}`, style: `--kc:var(${KIND[d.kind][1]})` },
       el('div', { class: 'd' }, el('span', {}, nm.slice(0, 3)), el('b', {}, String(toUTC(ds).getUTCDate()))),
-      el('div', { class: 't' }, el('b', {}, d.title), el('span', {}, d.kind === 'rest' ? 'Optional' : `About ${d.minutes} min · ${KIND[d.kind][0]}`)),
+      el('div', { class: 't' }, el('b', {}, d.ride ? `Ride + ${d.title}` : d.title), el('span', {}, d.kind === 'rest' ? 'Optional' : d.ride ? `Ride ${d.ride.minutes} min · lift at noon, about 1 h` : `About ${d.minutes} min · ${KIND[d.kind][0]}`)),
       el('span', { class: 'bar' }));
     b.addEventListener('click', () => { setView('today'); go(ds); });
     return b;
@@ -514,7 +551,7 @@ async function render(date) {
   const today = easternDate();
   current = date; currentWeek = week; currentDay = day;
   $('kicker').textContent = `Week ${w.real} · ${week.phase.name}${w.before ? ' · starts ' + shortDate(meta.startDate) : ''}`;
-  $('title').textContent = day.title;
+  $('title').textContent = day.ride ? `Ride + ${day.title.split(' · ')[0]}` : day.title;
   $('sub').textContent = `${date === today ? 'Today · ' : ''}${dayName}, ${shortDate(date)}`;
   const monday = addDays(date, -w.dayIndex);
   $('days').replaceChildren(...DAY_NAMES.map((nm, i) => {
