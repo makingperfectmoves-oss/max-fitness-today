@@ -13,6 +13,7 @@ export function meanDir(degs) {
 // Thresholds for the call. General guidance, tuned from use.
 export const LIMITS = { rainIn: 0.04, popWet: 60, popMaybe: 30, gustSwitch: 35, gustWatch: 25, icyF: 34, coldFeelsF: 20, hotFeelsF: 90 };
 const STORM = /thunder|tornado|hurricane|tropical|lightning/i;
+const FOG = /fog/i;
 
 // One row per 15 minutes: time, rain, storm code, wind, gusts, direction, temperature, rain chance (from the hour).
 export function slots(om) {
@@ -33,6 +34,7 @@ export function windowStats(sl, start, minutes) {
   const wind = Math.round(w.reduce((a, s) => a + s.wind, 0) / w.length);
   const wetSlots = w.filter(s => s.rain > 0.005);
   return {
+    fog: w.some(s => s.code === 45 || s.code === 48),
     start, minutes, rainIn: +w.reduce((a, s) => a + s.rain, 0).toFixed(2), pop: max('pop'), thunder: w.some(s => s.code >= 95),
     wind, gust: Math.round(max('gust')), dir: meanDir(w.map(s => s.dir)), temp: Math.round(w[0].temp), feels: Math.round(w[0].feels),
     minTemp: Math.round(min('temp')), minFeels: Math.round(min('feels')), maxFeels: Math.round(max('feels')),
@@ -50,6 +52,8 @@ const windWord = v => v === 0 ? 'calm' : v > 0 ? `tailwind ${v} mph` : `headwind
 export function verdict(st, alerts = []) {
   if (!st) return 'unknown';
   if (st.thunder || alerts.some(a => STORM.test(a))) return 'storm';
+  // Fog (codes 45, 48) or a fog advisory: drivers can't see a bike. Wait for it to lift or switch.
+  if (st.fog || alerts.some(a => FOG.test(a))) return 'fog';
   if (st.rainIn >= LIMITS.rainIn || st.pop >= LIMITS.popWet) return 'rain';
   if (st.gust >= LIMITS.gustSwitch) return 'gale';
   if (st.pop >= LIMITS.popMaybe || st.rainIn > 0) return 'maybe';
@@ -95,7 +99,7 @@ export function dayCall({ kind, leave, sl, alerts = [], sunrise = null, minutes 
     if (!st) return null;
     const v = verdict(st, alerts);
     const what = kind === 'rest' ? 'Rest day' : 'Lift day at home';
-    if (!rideable(v)) return { level: 'watch', text: `${what}. ${v === 'storm' ? 'Storms' : v === 'gale' ? 'Strong gusts' : 'Rain'} this morning: skip the walk and do the mobility indoors.` };
+    if (!rideable(v)) return { level: 'watch', text: `${what}. ${v === 'storm' ? 'Storms' : v === 'fog' ? 'Fog' : v === 'gale' ? 'Strong gusts' : 'Rain'} this morning: skip the walk and do the mobility indoors.` };
     return { level: 'go', text: `${what}. ${st.temp}°F and ${v === 'dry' ? 'dry' : 'mostly dry'} around ${clockET(leave)}: a good morning for a walk in the light.` };
   }
   const b = bestStart(sl, leave, minutes, alerts);
@@ -105,14 +109,14 @@ export function dayCall({ kind, leave, sl, alerts = [], sunrise = null, minutes 
   const road = alongRoad(st.wind, st.dir);
   const plan = st.wind < 4 || road.cross ? '' : `: ride ${road.north < 0 ? 'north' : 'south'} first so it pushes you home`;
   if (!b.pick) {
-    const why = b.now.v === 'storm' ? 'Storms' : b.now.v === 'gale' ? `Gusts to ${b.now.st.gust} mph` : 'Rain';
+    const why = b.now.v === 'storm' ? 'Storms' : b.now.v === 'fog' ? 'Fog' : b.now.v === 'gale' ? `Gusts to ${b.now.st.gust} mph` : 'Rain';
     return { level: 'switch', text: `${why} through the ride window and the next two hours. Switch to the kettlebell circuit today, or another indoor workout.` };
   }
   const watch = watchList(st);
   const temp = `${st.temp}°F${Math.abs(st.feels - st.temp) >= 3 ? ` (feels ${st.feels})` : ''}`;
   if (b.pick !== b.now) {
-    const why = b.now.v === 'storm' ? 'storms' : b.now.v === 'gale' ? 'strong gusts' : 'rain';
-    return { level: 'watch', text: `Ride, but leave at ${clockET(b.pick.start)}: the ${why} at ${clockET(b.now.start)} ${why === "rain" ? "clears" : "clear"} by then. ${cap(temp)}, ${head}${plan}.` +
+    const why = b.now.v === 'storm' ? 'storms' : b.now.v === 'fog' ? 'fog' : b.now.v === 'gale' ? 'strong gusts' : 'rain';
+    return { level: 'watch', text: `Ride, but leave at ${clockET(b.pick.start)}: the ${why} at ${clockET(b.now.start)} ${why === "rain" || why === "fog" ? "clears" : "clear"} by then. ${cap(temp)}, ${head}${plan}.` +
       (watch.length ? ` Watch for ${list(watch)}.` : '') };
   }
   const wait = b.later ? ` Wind drops to ${b.later.st.wind} mph by ${clockET(b.later.start)} if you can wait.` : '';
@@ -131,11 +135,12 @@ export function rideLines({ sl, leave, minutes, alerts = [], sunrise = null }) {
   lines.push(st.wind < 4 ? 'Wind: almost none, any direction works.'
     : `Riding north: ${windWord(r.north)}${r.north < 0 ? g : ''}. Riding south: ${windWord(r.south)}${r.south < 0 ? g : ''}.` + (r.cross ? ' Mostly a crosswind either way.' : ''));
   lines.push(b.pick === b.now ? (b.later ? `Leave now, or wait until ${clockET(b.later.start)} when the wind drops to ${b.later.st.wind} mph.` : 'Leave now: it does not get better in the next two hours.')
-    : b.pick ? `Leave later: ${clockET(b.pick.start)} is the first dry start.` : 'No dry start in the next two hours: kettlebell circuit.');
+    : b.pick ? `Leave later: ${clockET(b.pick.start)} is the first clear start.` : 'No clear start in the next two hours: kettlebell circuit.');
   lines.push(`Gusts up to ${st.gust} mph.` + (st.gust >= LIMITS.gustSwitch ? ' Too strong to ride safely.' : st.gust >= LIMITS.gustWatch ? ' Hold the bars firmly in open stretches.' : ''));
   lines.push(st.rainIn > 0 && st.rainFrom ? `Rain: ${st.rainIn} in between ${clockET(st.rainFrom)} and ${clockET(st.rainTo)}; chance up to ${st.pop}%.` : `Rain: none expected; chance up to ${st.pop}%.`);
   lines.push(`${st.temp}°F, feels like ${st.feels}°F.` + (st.minTemp <= LIMITS.icyF ? ' Near freezing: watch for ice.' : '') + (st.maxFeels >= LIMITS.hotFeelsF ? ' Hot: extra water and electrolytes.' : ''));
   if (sunrise && sunrise > (b.pick || b.now).start) lines.push(`Sunrise ${clockET(sunrise)}: lights on until then.`);
+  if ((b.pick || b.now).st.fog || b.now.v === 'fog') lines.push(b.pick ? 'Fog before then: drivers can\'t see you. Wait for it to lift.' : 'Fog: drivers can\'t see you. Do the kettlebell circuit.');
   if (alerts.length) lines.push(`Weather alert: ${[...new Set(alerts)].join(', ')}.`);
   return { lines, level: b.pick ? (b.pick === b.now ? 'go' : 'watch') : 'switch' };
 }

@@ -17,3 +17,6 @@ c=say('gusty 30', {gust:()=>30, wind:()=>18}); assert.match(c.text,/gusts to 30/
 c=say('calm later', {wind:i=>i<4?20:8, gust:i=>i<4?28:12}); 
 c=say('cold', {temp:()=>30});
 const sl=slots(om({})); console.log('\nrest:', dayCall({kind:'rest',leave,sl}).text);
+
+c=say('fog code 45 early', {code:i=>i<5?45:3}); assert.match(c.text,/leave at 7:15/i); assert.match(c.text,/fog/i);
+{ const sl=slots(om({})); const c2=dayCall({kind:'ride',leave,sl,alerts:['Dense Fog Advisory'],sunrise}); assert.equal(c2.level,'switch'); assert.match(c2.text,/Fog/); console.log('\n## dense fog advisory\n'+c2.text); }
